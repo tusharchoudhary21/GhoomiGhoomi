@@ -1,9 +1,11 @@
 import json
 import streamlit as st
 from src.domain.models import UserPreferences, Itinerary
-from src.planner_factory import create_travel_planner_service
+from src.planner_factory import create_travel_planner_service, create_auth_manager
+from src.ui.auth_page import render_auth_page
 from src.utils.pdf_generator import generate_itinerary_pdf
 from src.logger import get_logger
+
 
 logger = get_logger("streamlit_app")
 
@@ -76,9 +78,38 @@ def init_session_state():
         st.session_state["is_loading"] = False
 
 
-def render_sidebar() -> tuple[UserPreferences, bool]:
-    """Render sidebar inputs and return UserPreferences model + submit flag."""
+def render_sidebar(auth_manager) -> tuple[UserPreferences, bool]:
+    """Render sidebar user status, inputs and return UserPreferences model + submit flag."""
+    user = auth_manager.get_current_user()
+    
+    # User Profile Header in Sidebar
+    if user:
+        st.sidebar.markdown(
+            f"""
+            <div style="
+                background-color: #1E222D;
+                border: 1px solid #2D3241;
+                border-radius: 10px;
+                padding: 10px 14px;
+                margin-bottom: 1rem;
+            ">
+                <div style="color: #A0AAB8; font-size: 0.8rem;">LOGGED IN AS</div>
+                <div style="color: #FAFAFA; font-weight: 700; font-size: 1rem; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">
+                    👤 {user.display_name or user.email}
+                </div>
+                <div style="color: #FF8E53; font-size: 0.75rem;">{user.email}</div>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+        if st.sidebar.button("🚪 Log Out", use_container_width=True):
+            auth_manager.logout()
+            st.rerun()
+
+        st.sidebar.divider()
+
     st.sidebar.markdown("## 🧭 Trip Details")
+
 
     destination = st.sidebar.text_input(
         "Destination",
@@ -243,12 +274,19 @@ def display_itinerary(itinerary: Itinerary):
 def main():
     init_session_state()
 
-    # Header
+    auth_manager = create_auth_manager()
+
+    # Auth Gate: Render Login/Sign-Up if user is not authenticated
+    if not auth_manager.is_authenticated():
+        render_auth_page(auth_manager)
+        return
+
+    # Header for Authenticated Users
     st.markdown("<h1 class='main-header'>Ghoomi Ghoomi ✈️</h1>", unsafe_allow_html=True)
     st.markdown("<p class='sub-header'>AI-Powered Personal Travel Concierge — Tailored itineraries in seconds</p>", unsafe_allow_html=True)
 
     # Sidebar
-    preferences, submit_clicked = render_sidebar()
+    preferences, submit_clicked = render_sidebar(auth_manager)
 
     # Create Planner Service via DI Factory
     planner_service = create_travel_planner_service()
