@@ -43,5 +43,6 @@ logs/
 .deepeval/
 .pytest_cache/
 
-# Exclude Markdown files
+# Exclude Markdown files except README.md
 *.md
+!README.md
